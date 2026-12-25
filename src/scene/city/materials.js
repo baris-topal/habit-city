@@ -163,7 +163,7 @@ export let SEASON = 'winter';
 export function setSeason(season) {
   SEASON = season;
 }
-export const SEAS = {
+const SEAS = {
   spring: {
     grass: ['#b0cf86', ['#a6c77c', '#bcd793', '#a9c981', '#f3e9a0', '#f6f2e8']],
     leaf: ['#8cc25e', '#9ad06a', '#7cb552', '#a6d777', '#f3b6c8', '#f7c9d6'],
@@ -217,7 +217,7 @@ export const cobT = () =>
     128,
     (x, w, h) => {
       const W = SEASON === 'winter';
-      x.fillStyle = W ? '#dfe4e8' : '#d4c6ab'.slice(0, 7) || '#8d8780';
+      x.fillStyle = W ? '#dfe4e8' : '#d4c6ab';
       x.fillRect(0, 0, w, h);
       for (let yy = 0; yy < h; yy += 8)
         for (let xx = ((yy / 8) % 2) * 5; xx < w; xx += 10) {

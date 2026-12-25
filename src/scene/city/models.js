@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GOLD, Kit, LP, U, alem, beam, box, cyl, gC, grp, hemi, lathe, mat, mesh, minaretO, ring, sg } from './kit.js';
 
-export const LM = [];
+const LM = [];
 {
   // Galata (detailed): kept at its own scale, about 2.75 m per unit
   const m = '#b9ae9b',
@@ -344,63 +344,7 @@ export const LM = [];
 }
 {
   // ===== Türkiye landmarks (3D) =====
-  const LD = '#5f6872',
-    GD = '#c9a23a',
-    DK = '#2f2a26',
-    ST = '#9c9484';
-  const win = (w, h) => new THREE.Mesh(box(w, h, 0.25), mat(DK));
-  const dome = (r, c, x, y, z, k = 1) => {
-    const m = mesh(hemi(r), c, x, y, z);
-    m.scale.y = k;
-    return m;
-  };
-  const half = (r, c, x, y, z, ry, k = 1) => {
-    const m = mesh(new THREE.SphereGeometry(r, 24, 12, 0, Math.PI, 0, Math.PI / 2), c, x, y, z, 1);
-    m.rotation.y = ry;
-    m.scale.y = k;
-    return m;
-  };
-  const finial = (y, x = 0, z = 0, s = 1) =>
-    grp(
-      mesh(cyl(0.07 * s, 0.07 * s, 1.6 * s, 8), GD, x, y + 0.8 * s, z),
-      mesh(new THREE.SphereGeometry(0.2 * s, 12, 8), GD, x, y + 1.7 * s, z),
-    );
-  const minaret = (x, z, h, r, n, c) => {
-    const g = grp(
-      mesh(box(r * 2.6, 1.2, r * 2.6), c, x, 0.6 + 0.6, z),
-      mesh(cyl(r * 0.86, r, h, 12), c, x, 1.2 + h / 2, z),
-    );
-    for (let i = 1; i <= n; i++) {
-      const y = 1.2 + h * (0.5 + (0.42 * i) / n);
-      g.add(
-        mesh(cyl(r * 1.65, r * 1.15, 0.35, 12), c, x, y, z),
-        mesh(cyl(r * 1.7, r * 1.7, 0.08, 12), '#d8d2c4', x, y + 0.45, z),
-      );
-    }
-    g.add(
-      mesh(new THREE.ConeGeometry(r * 0.95, h * 0.2, 12), LD, x, 1.2 + h + h * 0.1, z),
-      mesh(cyl(0.04, 0.04, 1.1, 6), GD, x, 1.2 + h * 1.2 + 0.5, z),
-      mesh(new THREE.SphereGeometry(0.12, 8, 6), GD, x, 1.2 + h * 1.2 + 1.1, z),
-    );
-    return g;
-  };
-  const facesWin = (hx, hz, y, n, w, h, g) => {
-    for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n - 0.5;
-      [
-        [t * hx * 2, hz + 0.02, 0],
-        [t * hx * 2, -hz - 0.02, Math.PI],
-        [hx + 0.02, t * hz * 2, Math.PI / 2],
-        [-hx - 0.02, t * hz * 2, -Math.PI / 2],
-      ].forEach(([x, z, r]) => {
-        const m = win(w, h);
-        m.position.set(x, y, z);
-        m.rotation.y = r;
-        g.add(m);
-      });
-    }
-    return g;
-  };
+  const ST = '#9c9484';
 
   {
     // Hagia Sophia (detailed): metres -> units at 1:5 (the map scale), apse to +x, narthex to -x, north to -z
@@ -1071,7 +1015,6 @@ export const LM = [];
     const k = 1 / 6,
       W = '#f1eee6',
       C = '#e2d7c2',
-      C2 = '#d6c8ad',
       LDd = '#5f6872',
       DKW = '#3a3632',
       P = [],

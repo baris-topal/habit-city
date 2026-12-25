@@ -90,30 +90,6 @@ function bld3(x, z, w, d, h, c, roof, rc, glass) {
   }
   return g;
 }
-const minaret = (x, z, h, c) =>
-  grp(
-    mesh(cyl(0.22, 0.3, h, 10), c, x, h / 2, z),
-    mesh(cyl(0.48, 0.48, 0.18, 10), c, x, h * 0.75, z),
-    mesh(new THREE.ConeGeometry(0.32, 1.6, 10), '#7f8a93', x, h + 0.8, z),
-  );
-const mosque = (x, z, s) =>
-  grp(
-    bld3(x, z, 6 * s, 6 * s, 2.6 * s, '#e6e1d4', 'flat'),
-    mesh(cyl(2.3 * s, 2.3 * s, 0.8 * s, 24), '#e6e1d4', x, 3 * s, z),
-    mesh(hemi(2.4 * s), '#8e98a3', x, 3.4 * s, z),
-    ...[
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ].map(([a, b]) => mesh(hemi(0.9 * s), '#8e98a3', x + 2 * a * s, 2.9 * s, z + 2 * b * s)),
-    ...[
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ].map(([a, b]) => minaret(x + 3.6 * a * s, z + 3.6 * b * s, 9 * s, '#ece8dd')),
-  );
 export const broad = (x, z, s, R) => {
   const bt = new Batch();
   treeB(bt, x, z, s, R, 'broad');
@@ -177,23 +153,11 @@ export function context(cname) {
     if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 6)) continue;
     spots.push([x, z, r]);
   }
-  const warm = ['#e8dcc3', '#e2cfae', '#d9c3a0', '#efe6d4', '#d8c8b0', '#c9b79a'];
   spots.forEach(([x, z, r]) => {
     const w = 3 + R() * 2.6,
       d = 3 + R() * 2.6;
     let o;
-    if (cname === 'Istanbul' || cname === 'Turkey')
-      o = bld3(
-        x,
-        z,
-        w,
-        d,
-        2.8 + Math.floor(R() * 3) * 2.8 * (r > 30 ? 1.4 : 1),
-        pick(warm.concat(['#c9d2d6', '#e9c9b5'])),
-        'hip',
-        '#b5523b',
-      );
-    else if (cname === 'Pisa')
+    if (cname === 'Pisa')
       o = bld3(
         x,
         z,
@@ -229,7 +193,7 @@ export function context(cname) {
       );
     else if (cname === 'Agra')
       o = bld3(x, z, w, d, 2.8 + Math.floor(R() * 2) * 2.8, pick(['#e7cfa6', '#dcb98a', '#efdcbc', '#d9a77a']), 'flat');
-    else if (cname === 'Dubai')
+    else
       o = bld3(
         x,
         z,
@@ -240,17 +204,6 @@ export function context(cname) {
         'flat',
         null,
         '#5a7a95',
-      );
-    else
-      o = bld3(
-        x,
-        z,
-        w,
-        d,
-        2.8 + Math.floor(R() * 3) * 2.8,
-        pick(warm.concat(['#c9d2d6', '#e9c9b5', '#d6cbb8'])),
-        R() < 0.6 ? 'hip' : 'flat',
-        pick(['#b5523b', '#8f6a55', '#6d7886']),
       );
     g.add(o);
   });
@@ -268,7 +221,7 @@ export function context(cname) {
   trees.forEach(([x, z]) => {
     const q = R();
     let o;
-    if (cname === 'Istanbul' || cname === 'Turkey' || cname === 'Pisa')
+    if (cname === 'Pisa')
       o =
         q < 0.3
           ? cypress(x, z, 3 + R() * 2.5)
@@ -278,7 +231,6 @@ export function context(cname) {
     else if (cname === 'Rome')
       o = q < 0.45 ? umbrella(x, z) : q < 0.7 ? cypress(x, z, 3 + R() * 2) : broad(x, z, 0.8 + R() * 0.5, R);
     else if (cname === 'Agra' || cname === 'Dubai') o = q < 0.6 ? palm(x, z) : broad(x, z, 0.7 + R() * 0.4, R);
-    else if (cname === 'Forest') o = q < 0.3 ? broad(x, z, 0.8 + R() * 0.5, R) : conifer(x, z, 0.9 + R() * 0.6);
     else o = q < 0.75 ? broad(x, z, 0.8 + R() * 0.5, R) : conifer(x, z, 0.8 + R() * 0.4);
     g.add(o);
   });
@@ -286,10 +238,6 @@ export function context(cname) {
     const x = (R() - 0.5) * 90,
       z = (R() - 0.5) * 90;
     if (free(x, z, 1)) g.add(rock(x, z, 0.4 + R() * 0.6));
-  }
-  if (cname === 'Istanbul') {
-    g.add(mosque(-24, -26, 1.3));
-    g.add(mosque(30, -24, 1));
   }
   if (cname === 'Pisa') g.add(bigdome(-24, -24, 2.6, '#efe9da', '#b5523b'));
   if (cname === 'Paris') g.add(bigdome(26, -30, 2.6, '#f0ebdd', '#ece6d8'));

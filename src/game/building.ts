@@ -10,6 +10,10 @@ import type { GameState } from './state';
 export const jobsDone = (state: GameState, landmarkId: string) => state.progress[landmarkId] ?? 0;
 export const isBuilt = (state: GameState, landmarkId: string) => jobsDone(state, landmarkId) >= JOBS_PER_LANDMARK;
 
+/** Finished at least once. Clearing the site for a rebuild does not lock anything again. */
+export const wasBuilt = (state: GameState, landmarkId: string) =>
+  isBuilt(state, landmarkId) || (state.timesBuilt[landmarkId] ?? 0) > 0;
+
 const homeCountryId = (state: GameState) => state.homeCountry ?? 'Turkey';
 
 /** Unlock order; in the home country the landmark picked first moves to the front. */
@@ -20,7 +24,7 @@ export function unlockOrder(state: GameState, country: PlayableCountry): readonl
 }
 
 export const isCountryDone = (state: GameState, country: PlayableCountry) =>
-  country.landmarks.every((id) => isBuilt(state, id));
+  country.landmarks.every((id) => wasBuilt(state, id));
 
 export const isCountryOpen = (state: GameState, countryId: string) =>
   countryId === homeCountryId(state) || state.unlockedCountries.includes(countryId);
@@ -44,18 +48,19 @@ export const unlockCountry = (state: GameState, countryId: string): GameState =>
 /** How many more landmarks in its country must be finished before this one opens. */
 export function landmarksUntilUnlock(state: GameState, landmarkId: string): number {
   const order = unlockOrder(state, countryOf(landmarkId));
-  const built = order.filter((id) => isBuilt(state, id)).length;
+  const built = order.filter((id) => wasBuilt(state, id)).length;
   return Math.max(0, order.indexOf(landmarkId) - built);
 }
 
 export const isLandmarkOpen = (state: GameState, landmarkId: string) =>
   isCountryOpen(state, countryOf(landmarkId).id) &&
-  (jobsDone(state, landmarkId) > 0 || (state.timesBuilt[landmarkId] ?? 0) > 0 || landmarksUntilUnlock(state, landmarkId) === 0);
+  (jobsDone(state, landmarkId) > 0 || wasBuilt(state, landmarkId) || landmarksUntilUnlock(state, landmarkId) === 0);
 
-/** The landmark that opened when `finishedId` was completed, if any. */
+/** The landmark that opened when `finishedId` was completed, if any. Finishing a rebuild opens nothing. */
 export function nextLandmark(state: GameState, finishedId: string): string | null {
+  if ((state.timesBuilt[finishedId] ?? 0) > 1) return null;
   const order = unlockOrder(state, countryOf(finishedId));
-  return order.find((id) => !isBuilt(state, id) && jobsDone(state, id) === 0 && isLandmarkOpen(state, id)) ?? null;
+  return order.find((id) => !wasBuilt(state, id) && jobsDone(state, id) === 0 && isLandmarkOpen(state, id)) ?? null;
 }
 
 export const chooseStart = (state: GameState, countryId: string, landmarkId: string): GameState =>

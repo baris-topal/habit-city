@@ -17,6 +17,8 @@ export interface SceneHandle {
   showGlobe(view: GlobeView): void;
   focusCountry(center: LonLat): void;
   showSite(view: SiteView): void;
+  /** Replaces the crews waiting by the fence, by helmet colour. */
+  setIdleCrews(colors: string[]): void;
   /** Animates one job of the site on show. A speed below 1 is a time-lapse with a still camera. */
   playJob(index: number, speed: number): Promise<void>;
   /** While true, jobs jump to their end. */
@@ -88,6 +90,7 @@ export function createScene(host: HTMLElement, events: SceneEvents): SceneHandle
       site.show(view);
       present(site);
     },
+    setIdleCrews: site.setIdleCrews,
     playJob: (index, speed) => site.play(index, speed, events.onJobStart),
     setSkip(skip) {
       playback.skip = skip;

@@ -184,7 +184,7 @@ export function createGlobe(renderer: THREE.WebGLRenderer, onTap: (point: LonLat
   canvas.addEventListener(
     'pointerdown',
     (e) => {
-      if (!active) return;
+      if (!active || !e.isPrimary) return;
       drag = { x: e.clientX, y: e.clientY, spin: spin.rotation.y, tilt: tilt.rotation.x, time: performance.now() };
       autoSpin = false;
       goal = null;
@@ -194,7 +194,7 @@ export function createGlobe(renderer: THREE.WebGLRenderer, onTap: (point: LonLat
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (!drag) return;
+      if (!drag || !e.isPrimary) return;
       const speed = 0.006 * (distance / 34);
       spin.rotation.y = drag.spin + (e.clientX - drag.x) * speed;
       tilt.rotation.x = THREE.MathUtils.clamp(drag.tilt + (e.clientY - drag.y) * speed, -1.2, 1.2);
@@ -205,6 +205,7 @@ export function createGlobe(renderer: THREE.WebGLRenderer, onTap: (point: LonLat
   window.addEventListener(
     'pointerup',
     (e) => {
+      if (!e.isPrimary) return;
       const start = drag;
       drag = null;
       if (!start || e.target !== canvas || performance.now() - start.time > 500) return;

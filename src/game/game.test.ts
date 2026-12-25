@@ -95,6 +95,16 @@ describe('building', () => {
     expect(again).toMatchObject({ jobs: 5, progress: { Istanbul: 0 }, timesBuilt: { Istanbul: 1 } });
   });
 
+  it('locks nothing again when a finished landmark is rebuilt', () => {
+    const first = build({ ...createInitialState(), jobs: 100 }, 35);
+    const cleared = rebuild(first, 'Istanbul');
+    expect(isLandmarkOpen(cleared, 'Hagia Sophia')).toBe(true);
+    expect(nextLandmark(build(cleared, 35), 'Istanbul')).toBeNull();
+
+    const done = finish(first, turkey.landmarks);
+    expect(countryPicksLeft(rebuild(done, 'Istanbul'))).toBe(1);
+  });
+
   it('puts the chosen landmark first and locks the rest', () => {
     const state = chooseStart(createInitialState(), 'Turkey', 'Anitkabir');
     expect(isLandmarkOpen(state, 'Anitkabir')).toBe(true);

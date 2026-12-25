@@ -9,7 +9,7 @@ export const mat = (c) =>
   (MC[c] = TEXM[c]
     ? realMat(c)
     : new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, metalness: 0, flatShading: true }));
-export const matD = (c) =>
+const matD = (c) =>
   MC['d' + c] ||
   (MC['d' + c] = new THREE.MeshStandardMaterial({
     color: c,
@@ -23,6 +23,17 @@ export const mesh = (geo, c, x = 0, y = 0, z = 0, ds) => {
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
+};
+/** Frees GPU buffers. Geometry that is cached and shared uploads itself again when reused. */
+export const free = (root) =>
+  root.traverse((object) => {
+    object.geometry?.dispose();
+    if (object.isInstancedMesh) object.dispose();
+  });
+/** Takes an object that was drawn out of the scene for good. */
+export const discard = (object) => {
+  object.removeFromParent();
+  free(object);
 };
 export const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 export const cyl = (rt, rb, h, s = 24, open) => new THREE.CylinderGeometry(rt, rb, h, s, 1, !!open);
@@ -194,10 +205,10 @@ function realMat(c) {
   m.userData.real = true;
   return m;
 }
-export const DQ = LOW ? 0.5 : 1,
-  sg = (n) => Math.max(4, Math.round(n * DQ)),
-  _GC = {};
-export const gC = (k, f) => _GC[k] || (_GC[k] = f());
+const DQ = LOW ? 0.5 : 1;
+export const sg = (n) => Math.max(4, Math.round(n * DQ));
+const GC = {};
+export const gC = (k, f) => GC[k] || (GC[k] = f());
 const archShape = (w, h, pt) => {
   const s = new THREE.Shape(),
     r = w / 2,

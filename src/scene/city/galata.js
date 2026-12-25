@@ -34,7 +34,7 @@ function shapeMesh(list, m, y) {
   g.userData.lines = L;
   return g;
 }
-const repT = (t, k, r) => {
+const repT = (t, r) => {
   const c = t.clone();
   c.needsUpdate = true;
   c.repeat.set(r, r);
@@ -42,12 +42,11 @@ const repT = (t, k, r) => {
 };
 function groundReal(R) {
   const g = new THREE.Group(),
-    S = SZ(),
     Wn = SEASON === 'winter',
     G = GALG;
   const base = pm(
     new THREE.PlaneGeometry(GAL.size, GAL.size),
-    matT('gbase' + SEASON, { map: repT(paveT('B' + SEASON, [1, 1]), '', 0.35), color: Wn ? '#f3f5f6' : '#e9dfcd' }),
+    matT('gbase' + SEASON, { map: repT(paveT('B' + SEASON, [1, 1]), 0.35), color: Wn ? '#f3f5f6' : '#e9dfcd' }),
     GAL.org[0] + GAL.size / 2,
     0.005,
     GAL.org[1] + GAL.size / 2,
@@ -60,17 +59,17 @@ function groundReal(R) {
     g.add(o);
     return o.userData.lines;
   };
-  mk(G.water, matT('gw' + SEASON, { map: repT(waterT(), '', 0.06), roughness: 0.35 }), 0.01);
-  mk(G.park, matT('gp' + SEASON, { map: repT(grassT(), '', 0.08) }), 0.014);
-  mk(G.ped, matT('gc' + SEASON, { map: repT(cobT(), '', 0.12) }), 0.016);
+  mk(G.water, matT('gw' + SEASON, { map: repT(waterT(), 0.06), roughness: 0.35 }), 0.01);
+  mk(G.park, matT('gp' + SEASON, { map: repT(grassT(), 0.08) }), 0.014);
+  mk(G.ped, matT('gc' + SEASON, { map: repT(cobT(), 0.12) }), 0.016);
   const rl = mk(
     G.road,
-    matT('gr' + SEASON, { map: repT(asphT('R', [1, 1]), '', 0.2), color: Wn ? '#e9ebee' : '#ffffff' }),
+    matT('gr' + SEASON, { map: repT(asphT('R', [1, 1]), 0.2), color: Wn ? '#e9ebee' : '#ffffff' }),
     0.02,
   );
   const ml = mk(
     G.major,
-    matT('gm' + SEASON, { map: repT(asphT('M', [1, 1]), '', 0.2), color: Wn ? '#d9dce0' : '#c9c4d4' }),
+    matT('gm' + SEASON, { map: repT(asphT('M', [1, 1]), 0.2), color: Wn ? '#d9dce0' : '#c9c4d4' }),
     0.025,
   );
   const lg = new THREE.BufferGeometry();
@@ -300,13 +299,10 @@ export function cityFromFootprints(list, palette, R, roofs, hf) {
           });
         }
       } else {
-        let tri = [];
-        try {
-          tri = THREE.ShapeUtils.triangulateShape(
-            pts.map((p) => new THREE.Vector2(p[0], p[1])),
-            [],
-          );
-        } catch (e) {}
+        const tri = THREE.ShapeUtils.triangulateShape(
+          pts.map((p) => new THREE.Vector2(p[0], p[1])),
+          [],
+        );
         tri.forEach((t) => {
           const [a, b, c] = t.map((i) => pts[i]);
           const cy = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]);
@@ -409,10 +405,8 @@ export function galataReal(st, R) {
   const b0 = new THREE.Vector3(7, 0, 157),
     b1 = new THREE.Vector3(-80, 0, 313);
   g.add(galataBridge(st, b0, b1, R));
-  fishers.forEach((f) => g.add(f));
-  fishers = [];
   g.add(peninsula(st, R), quays(GALG));
-  g.add(iskele(44, 160, 0.3, 'Karaköy'), iskele(-112, 296, 0.4, 'Eminönü'), iskele(-40, 302, -0.1, 'Eminönü 2'));
+  g.add(iskele(44, 160, 0.3), iskele(-112, 296, 0.4), iskele(-40, 302, -0.1));
   {
     const cs = cruiseShip();
     cs.position.set(171, -0.1, 87);
@@ -814,10 +808,12 @@ function galataBridge(st, b0, b1, R) {
     u = d.clone().normalize(),
     n = new THREE.Vector3(u.z, 0, -u.x),
     W = 14;
-  const loc = new THREE.Group();
+  // Parts of the bridge go in `loc`; the people fishing are placed in the world.
+  const out = grp(g),
+    loc = new THREE.Group();
   g.add(loc);
   for (let s = 10; s < L - 6; s += 17) sAdd(loc, new THREE.BoxGeometry(12, 4, 3.2), '#8e928f', 0, -1.5, s - L / 2);
-  const arcT = (() => {
+  const arches = (MT.arches ||= (() => {
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 64;
@@ -838,13 +834,10 @@ function galataBridge(st, b0, b1, R) {
     const t = new THREE.CanvasTexture(c);
     t.wrapS = THREE.RepeatWrapping;
     t.repeat.set(L / 8, 1);
-    return t;
-  })();
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 });
+  })());
   [-1, 1].forEach((sd) => {
-    const sh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.4, 2.8, L - 4),
-      new THREE.MeshStandardMaterial({ map: arcT, roughness: 0.8 }),
-    );
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 2.8, L - 4), arches);
     sh.position.set(sd * (W / 2 - 0.4), 1.5, 0);
     sh.castShadow = sh.receiveShadow = true;
     loc.add(sh);
@@ -921,11 +914,10 @@ function galataBridge(st, b0, b1, R) {
     rod.position.set(0, 1.6, 1.2);
     rod.rotation.x = 1.05;
     f.add(rod);
-    fishers.push(f);
+    out.add(f);
   }
-  return g;
+  return out;
 }
-let fishers = [];
 function cruiseShip() {
   const g = new THREE.Group();
   g.add(vm(hull(hullPts(96, 13, 1), 3, -2.6), '#1f2a3a', { roughness: 0.6 }));
@@ -960,7 +952,7 @@ function cruiseShip() {
   g.add(bw);
   return g;
 }
-function iskele(x, z, rot, name) {
+function iskele(x, z, rot) {
   const g = new THREE.Group();
   sAdd(g, new THREE.BoxGeometry(18, 0.6, 8), '#8e928f', 0, 0.1, 0);
   sAdd(g, new THREE.BoxGeometry(16, 3.6, 6), '#f1ece0', 0, 2.2, 0);
@@ -975,7 +967,6 @@ function iskele(x, z, rot, name) {
 }
 function quays(G) {
   const v = [],
-    fv = [],
     lo = GAL.org,
     hi = [GAL.org[0] + GAL.size, GAL.org[1] + GAL.size],
     ed = (p) =>

@@ -1,6 +1,6 @@
 /** Shared pieces of the real-map areas. */
 import * as THREE from 'three';
-import { LM } from './models.js';
+import { modelOf } from './models.js';
 import { makeVeh } from './movers.js';
 import { inkify } from './outlines.js';
 
@@ -22,8 +22,8 @@ export const OTT = [
   '#c9d3c0',
   '#e7a38c',
 ];
-export const lmModel = (b, x, z, ry = 0, y = 0) => {
-  const L = LM[b],
+export const lmModel = (landmarkId, x, z, ry = 0, y = 0) => {
+  const L = modelOf(landmarkId),
     g = new THREE.Group();
   L.P.forEach((f) => g.add(f()));
   if (L.sxz) g.scale.set(L.sxz, 1, L.sxz);

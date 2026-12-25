@@ -1,5 +1,6 @@
 /** Animations that lay blocks and fly pieces into place. */
 import * as THREE from 'three';
+import { discard } from './kit.js';
 import { ease, tw } from './tween.js';
 
 export const bodyMeshes = (g) => {
@@ -175,7 +176,8 @@ export async function layBlocks(st, ms, y0, y1, ws, D) {
     }
     im.instanceMatrix.needsUpdate = true;
   });
-  st.fx.remove(im);
+  discard(im);
+  if (im.material !== mm) im.material.dispose();
 }
 function clipY(poly, lo, hi) {
   const cut = (P, keep, yv) => {
@@ -193,7 +195,7 @@ function clipY(poly, lo, hi) {
     }
     return out;
   };
-  let P = cut(poly, (y) => y >= lo, lo);
+  const P = cut(poly, (y) => y >= lo, lo);
   if (P.length < 3) return [];
   return cut(P, (y) => y <= hi, hi);
 }
@@ -258,7 +260,7 @@ export function slabPieces(g, yA, yB, maxN) {
       return m;
     });
 }
-export function lineSlabPieces(g, maxN) {
+export function lineSlabPieces(g) {
   g.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(g),
     yA = bb.min.y,
@@ -335,7 +337,7 @@ export async function flyPieces(st, pcs, src, D, fn) {
     }
     fn && fn(t);
   });
-  pcs.forEach((p) => st.fx.remove(p));
+  pcs.forEach(discard);
 }
 export const nearestHand = (ws) => (v) => {
   let best = null,

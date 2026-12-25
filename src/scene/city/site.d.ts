@@ -22,6 +22,7 @@ export interface JobInfo {
 
 export interface Site {
   show(site: SiteView): void;
+  setIdleCrews(colors: string[]): void;
   play(index: number, speed: number, onStart: (job: JobInfo) => void): Promise<void>;
   zoomOut(): void;
   openNotebook(): void;

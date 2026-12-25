@@ -13,7 +13,7 @@ import {
 } from './assembly.js';
 import { LOW } from './device.js';
 import { galataReal } from './galata.js';
-import { box, cyl, grp, mat, mesh, V } from './kit.js';
+import { box, cyl, discard, free, grp, mat, mesh, V } from './kit.js';
 import { makeCrane, makeEx, makeMe } from './machines.js';
 import { dirtT, grassT, matT, pm, SEASON, setSeason, SZ } from './materials.js';
 import { modelOf } from './models.js';
@@ -30,24 +30,38 @@ import { addWeather, stepWeather } from './weather.js';
 const SUN = 0.577 * Math.PI;
 const SKY = 0.58 * Math.PI;
 
-/** Frees GPU buffers. Geometry that is cached and shared uploads itself again when reused. */
-function clearWorld(world) {
-  world.traverse((object) => {
-    object.geometry?.dispose();
-    if (object.isInstancedMesh) object.dispose();
-  });
-  world.clear();
+/** The crews waiting on a bench by the fence. */
+function drawIdleCrews(st, colors) {
+  const L = modelOf(st.site.landmarkId);
+  if (st.idleCrews) discard(st.idleCrews);
+  st.idleCrews = null;
+  if (!colors.length || L.noPlot) return;
+  const PH = L.plot || 12,
+    bx = -PH - 1.6,
+    bz = PH + 1.6,
+    n = colors.length;
+  st.idleCrews = grp(
+    mesh(box(n * 1.1 + 0.8, 0.42, 0.55), '#8a6a4a', bx, 0.21, bz + 0.45),
+    mesh(box(2, 1.6, 1.6), '#e0b33a', bx - n * 0.55 - 1.6, 0.8, bz),
+    ...colors.map((color, i) => {
+      const wk = makeHuman({ vest: true, hat: 'hard', hatc: color, top: '#3d5a80', pants: '#3b4a5a', h: 0.74 });
+      wk.position.set(bx - n * 0.55 + 0.55 + i * 1.1, 0, bz);
+      return wk;
+    }),
+  );
+  st.world.add(st.idleCrews);
 }
 
 /** Rebuilds the whole site for `site`: surroundings, finished parts, ghosts, crane and crew. */
 function setCity(st, site) {
-  const { landmarkId: cname, plan: PL, done: shown, season, idleCrewColors } = site;
+  const { landmarkId: cname, plan: PL, done: shown, season } = site;
   st.site = site;
   setSeason(season);
   st.beforeNotebook = null;
   st.goalAz = st.goalEl = undefined;
   const w = st.world;
-  clearWorld(w);
+  free(w);
+  w.clear();
   const L = modelOf(cname);
   const all = new THREE.Group();
   L.P.forEach((f) => all.add(f()));
@@ -55,11 +69,9 @@ function setCity(st, site) {
     H = bx.max.y,
     W = Math.max(bx.max.x - bx.min.x, bx.max.z - bx.min.z) * (L.sx || L.sxz || 1);
   st.dist = Math.max(H * 2.3, W * 2.7, 52) * (L.view || 1);
-  if (L.az !== undefined) {
-    st.az = L.az;
-    st.auto = true;
-  }
-  if (L.el !== undefined) st.el = L.el;
+  st.az = L.az ?? 0.75;
+  st.el = L.el ?? 0.8;
+  st.auto = true;
   st.fogK = L.fogK || 0;
   st.tgt.set(0, H * 0.32, 0);
   st.homeT = st.tgt.clone();
@@ -104,7 +116,7 @@ function setCity(st, site) {
   {
     const A = makeMe(),
       R_ = L.archR || (L.noPlot ? 7.8 : PH + 1.7),
-      aa = L.archA !== undefined ? L.archA : (L.az !== undefined ? L.az : 0.75) + 0.8;
+      aa = L.archA ?? st.az + 0.8;
     A.position.set(Math.sin(aa) * R_, 0, Math.cos(aa) * R_);
     A.rotation.y = aa;
     st.archA = aa;
@@ -121,23 +133,8 @@ function setCity(st, site) {
     w.add(A);
     st.arch = A;
   }
-  {
-    const idle = idleCrewColors;
-    if (idle.length && !L.noPlot) {
-      const bx = -PH - 1.6,
-        bz = PH + 1.6,
-        n = idle.length;
-      w.add(
-        mesh(box(n * 1.1 + 0.8, 0.42, 0.55), '#8a6a4a', bx, 0.21, bz + 0.45),
-        mesh(box(2, 1.6, 1.6), '#e0b33a', bx - n * 0.55 - 1.6, 0.8, bz),
-      );
-      idle.forEach((color, i) => {
-        const wk = makeHuman({ vest: true, hat: 'hard', hatc: color, top: '#3d5a80', pants: '#3b4a5a', h: 0.74 });
-        wk.position.set(bx - n * 0.55 + 0.55 + i * 1.1, 0, bz);
-        w.add(wk);
-      });
-    }
-  }
+  st.idleCrews = null;
+  drawIdleCrews(st, site.idleCrewColors);
   if (shown >= N && PH > 10 && !L.noPlot && !RMV[cname]) {
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
@@ -248,16 +245,16 @@ async function playJob(st, index, speed, onStart) {
     s = step.job,
     k = p.index;
   const old = st.objs[k];
-  if (old) st.parts.remove(old);
+  if (old) discard(old);
   const g = partState(L, p, s);
   st.objs[k] = g;
   st.parts.add(g);
   if (s >= p.jobs && st.ghosts[k]) {
-    st.parts.remove(st.ghosts[k]);
+    discard(st.ghosts[k]);
     st.ghosts[k] = null;
   }
   if (st.scaf[k]) {
-    st.fx.remove(st.scaf[k]);
+    discard(st.scaf[k]);
     st.scaf[k] = null;
   }
   st.parts.updateMatrixWorld(true);
@@ -316,7 +313,7 @@ async function playJob(st, index, speed, onStart) {
     sc.updateMatrixWorld(true);
     const ph = ws.map(() => Math.random() * 6);
     const anim = (t) => ws.forEach((w, i) => animWork(w, ((t * D) / 1000) * 3.2 + ph[i]));
-    return { ws, sc, anim, done: () => st.fx.remove(sc) };
+    return { ws, sc, anim, done: () => discard(sc) };
   };
 
   if (p.kind === 'dig') {
@@ -349,7 +346,7 @@ async function playJob(st, index, speed, onStart) {
     } else if (s === 2) {
       const ex = makeEx(),
         { boom, stick } = ex.userData,
-        [x0, x1, z0, z1] = g.userData.digbox,
+        [x0, , , z1] = g.userData.digbox,
         pile = mesh(new THREE.ConeGeometry(1.6, 1.4, 7), '#9c7f5a', x0 - 2.5, 0, z1 + 2.5);
       pile.scale.set(0.01, 0.01, 0.01);
       st.fx.add(ex, pile);
@@ -366,7 +363,7 @@ async function playJob(st, index, speed, onStart) {
         const pr = Math.min(1, Math.max(0.01, (t - 0.2) / 0.5));
         pile.scale.set(pr, pr, pr);
       });
-      st.fx.remove(ex);
+      discard(ex);
       c.done();
       pile.position.y = 0;
       st.fx.remove(pile);
@@ -390,7 +387,7 @@ async function playJob(st, index, speed, onStart) {
         g.position.y = -h * (1 - ease(q));
       });
       g.position.y = 0;
-      st.fx.remove(mx);
+      discard(mx);
       c.done();
     }
   } else if (p.kind === 'work') {
@@ -455,7 +452,7 @@ async function playJob(st, index, speed, onStart) {
       const ref2 = L.P[k](),
         fr = frameOf(ref2);
       st.parts.add(fr);
-      const pcs = lineSlabPieces(fr, 120);
+      const pcs = lineSlabPieces(fr);
       st.parts.remove(fr);
       g.visible = false;
       const hook = (v) => new THREE.Vector3(v.x * 0.3, Math.max(v.y + 4, bb.max.y + 3), v.z * 0.3);
@@ -542,17 +539,18 @@ export function createSite(renderer, { onTap, onZoom }) {
   const listeners = new AbortController();
   const listen = (target, type, handler) => target.addEventListener(type, handler, { signal: listeners.signal });
   listen(canvas, 'pointerdown', (e) => {
-    if (!st.on) return;
+    if (!st.on || !e.isPrimary) return;
     st.drag = { x: e.clientX, y: e.clientY, az: st.az, el: st.el, t: performance.now() };
     st.auto = false;
   });
   listen(window, 'pointermove', (e) => {
-    if (!st.drag || !st.on) return;
+    if (!st.drag || !e.isPrimary) return;
     st.az = st.drag.az - (e.clientX - st.drag.x) * 0.008;
     st.el = Math.min(1.35, Math.max(0.25, st.drag.el + (e.clientY - st.drag.y) * 0.004));
   });
   listen(window, 'pointercancel', () => (st.drag = null));
   listen(window, 'pointerup', (e) => {
+    if (!e.isPrimary) return;
     const drag = st.drag;
     st.drag = null;
     if (!drag || e.target !== canvas || performance.now() - drag.t >= 500) return;
@@ -600,6 +598,9 @@ export function createSite(renderer, { onTap, onZoom }) {
     show(site) {
       setCity(st, site);
     },
+    setIdleCrews(colors) {
+      if (st.site) drawIdleCrews(st, colors);
+    },
     async play(index, speed, onStart) {
       st.busy = true;
       try {
@@ -616,7 +617,7 @@ export function createSite(renderer, { onTap, onZoom }) {
     /** Moves the camera to the architect's notebook. */
     openNotebook() {
       if (st.beforeNotebook) return;
-      st.beforeNotebook = { target: st.goalT.clone(), dist: st.goalD, auto: st.auto, az: st.az, el: st.el };
+      st.beforeNotebook = { target: st.goalT.clone(), dist: st.goalD, auto: st.auto, az: st.az, el: st.el, zoomed: st.zoomed };
       const turn = Math.PI * 2;
       st.goalAz = st.archA + Math.round((st.az - st.archA) / turn) * turn;
       st.goalEl = 0.16;
@@ -632,6 +633,7 @@ export function createSite(renderer, { onTap, onZoom }) {
       st.beforeNotebook = null;
       st.goalT.copy(before.target);
       Object.assign(st, { goalD: before.dist, auto: before.auto, goalAz: before.az, goalEl: before.el });
+      if (before.zoomed) st.setZoomed(true);
     },
     /** Low-power devices render at half rate unless something is moving fast. */
     get smooth() {
@@ -657,7 +659,7 @@ export function createSite(renderer, { onTap, onZoom }) {
     },
     dispose() {
       listeners.abort();
-      clearWorld(world);
+      free(world);
       ground.geometry.dispose();
     },
   };

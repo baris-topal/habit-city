@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExtern
 import {
   build, buildableJobs, canUnlockCountry, chooseStart, country, countryAt, countryOf, countryPicksLeft, crewOf, isBuilt,
   isCountryOpen, isIdle, isLandmarkOpen, jobsDone, JOBS_PER_LANDMARK, landmark, LANDMARKS, moveTo, nextLandmark, planOf,
-  PLAYABLE_COUNTRIES, playableCountry, rebuild, seasonOn, unlockCountry, type LonLat, type Season,
+  PLAYABLE_COUNTRIES, playableCountry, rebuild, seasonOn, unlockCountry, type GameState, type LonLat, type Season,
 } from '../game';
 import { createScene, type SceneEvents, type SceneHandle } from '../scene';
 import { CountryScreen } from './CountryScreen';
@@ -60,6 +60,7 @@ export function App({ store }: { store: Store }) {
     if (tapped) pickCountry(tapped.id);
   });
   const onSiteTap = useEffectEvent((onBuilding: boolean) => {
+    if (notebook !== 'closed') return;
     if (onBuilding) buildJobs(1);
     else if (!locked && !complete && !playing) say('Tap the building site to build.');
   });
@@ -152,6 +153,15 @@ export function App({ store }: { store: Store }) {
   const visit = useRef(0);
   const animation = useRef<Promise<void>>(Promise.resolve());
 
+  const idleCrewColors = (now: GameState) =>
+    now.habits.filter((habit) => isIdle(now, habit, today)).slice(0, 8).map((habit) => crewOf(habit).color);
+
+  // Ticking a habit sends its crew to work, and midnight can make others idle.
+  const idleCrews = idleCrewColors(state).join();
+  useEffect(() => {
+    if (siteId) scene.current?.setIdleCrews(idleCrews ? idleCrews.split(',') : []);
+  }, [siteId, idleCrews]);
+
   function drawSite(id: string, done: number) {
     const now = store.get();
     setShown(done);
@@ -160,7 +170,7 @@ export function App({ store }: { store: Store }) {
       plan: planOf(id),
       done,
       season: seasonOn(now, today),
-      idleCrewColors: now.habits.slice(0, 8).filter((habit) => isIdle(now, habit, today)).map((habit) => crewOf(habit).color),
+      idleCrewColors: idleCrewColors(now),
     });
   }
 
@@ -180,7 +190,14 @@ export function App({ store }: { store: Store }) {
   function leaveSite(next: Screen) {
     visit.current++;
     scene.current?.setSkip(true);
+    sound.current?.stopJob();
+    setNotebook('closed');
     setScreen(next);
+  }
+
+  function skip() {
+    scene.current?.setSkip(true);
+    sound.current?.stopJob();
   }
 
   // ---- building ----
@@ -222,7 +239,7 @@ export function App({ store }: { store: Store }) {
     if (!stayed || !isBuilt(after, id)) return;
 
     const opened = nextLandmark(after, id);
-    const newCountry = countryPicksLeft(after) > 0;
+    const newCountry = countryPicksLeft(after) > countryPicksLeft(before);
     say(
       `${landmark(id).name} is complete! A whole week of habits, well done.` +
         (opened ? ` New landmark unlocked: ${landmark(opened).name}.` : '') +
@@ -230,7 +247,7 @@ export function App({ store }: { store: Store }) {
     );
     const current = visit.current;
     await wait(3600);
-    if (current === visit.current) leaveSite(newCountry ? { at: 'globe' } : { at: 'country', id: countryOf(id).id });
+    if (current === visit.current && !busy.current) leaveSite(newCountry ? { at: 'globe' } : { at: 'country', id: countryOf(id).id });
   }
 
   function askRebuild(id: string) {
@@ -287,8 +304,11 @@ export function App({ store }: { store: Store }) {
   }
   // Runs with the screen as it is after opening the site, not as it was at the tap.
   const latest = useRef(buildJobs);
+  // Something the player opened or started, which moving to another screen would cut off.
+  const busy = useRef(false);
   useEffect(() => {
     latest.current = buildJobs;
+    busy.current = playing !== null || dialog !== null || notebook !== 'closed';
   });
   const buildLatest = (count: number) => void latest.current(count);
 
@@ -330,7 +350,7 @@ export function App({ store }: { store: Store }) {
             drawSite(siteId, 0);
             void play(siteId, 0, 'time-lapse');
           }}
-          onSkip={() => scene.current?.setSkip(true)}
+          onSkip={skip}
         />
       )}
       <div className={siteId ? 'corner-buttons on-site' : 'corner-buttons'}>

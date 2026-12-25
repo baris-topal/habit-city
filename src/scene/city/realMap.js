@@ -5,20 +5,21 @@ import { Batch, geoBox, geoCyl, geoHemi, treeB } from './batch.js';
 import { LOW } from './device.js';
 import { cityFromFootprints, sMat } from './galata.js';
 import { box, mat, mesh } from './kit.js';
-import { SEASON, SZ, TX, matT, waterT } from './materials.js';
+import { SEASON, SZ, matT, waterT } from './materials.js';
 import { addMover, crowd, makeVeh } from './movers.js';
 import { OTT, ferryM, lmModel, ppath, tY } from './scenery.js';
 
+/** The mapped area each landmark stands in. */
 export const RMV = {
-  'Hagia Sophia': ['sultan', 6],
-  'Blue Mosque': ['sultan', 7],
-  'Topkapi Palace': ['sultan', 9],
-  'Maiden Tower': ['kiz', 8],
-  'Dolmabahce Palace': ['dolma', 10],
-  Anitkabir: ['anit', 11],
-  'Library of Celsus': ['efes', 12],
-  'Selimiye Mosque': ['edirne', 13],
-  'Sumela Monastery': ['sumela', 14],
+  'Hagia Sophia': 'sultan',
+  'Blue Mosque': 'sultan',
+  'Topkapi Palace': 'sultan',
+  'Maiden Tower': 'kiz',
+  'Dolmabahce Palace': 'dolma',
+  Anitkabir: 'anit',
+  'Library of Celsus': 'efes',
+  'Selimiye Mosque': 'edirne',
+  'Sumela Monastery': 'sumela',
 };
 const RMA = {};
 const rmPts = (t) => {
@@ -138,8 +139,6 @@ function rmArea(k) {
 const RMLAND = { sumela: ['#b9c49b', '#e9ede9'], efes: ['#e6d9bb', '#eef0ee'], anit: ['#e6dcc6', '#eef0ee'] };
 const rmLand = (A) => (RMLAND[A.k] || ['#e9dfcc', '#eef0ee'])[SEASON === 'winter' ? 1 : 0];
 function rmCanvas(A) {
-  const key = 'rmc' + A.k + SEASON + (LOW ? 'L' : '');
-  if (TX[key]) return TX[key];
   const C = LOW ? 1024 : 2048,
     T = A.T,
     k = C / T,
@@ -306,12 +305,17 @@ function rmCanvas(A) {
   fillL(A.water, Wn ? '#8fb3b5' : '#7cc3b6');
   const t = new THREE.CanvasTexture(cv);
   t.anisotropy = LOW ? 2 : 8;
-  return (TX[key] = t);
+  return t;
 }
+/* the area drawn last */
+let current = null;
 /* the static part of an area (terrain, buildings, trees, walls, quays), in area units, heights in metres/s above sea */
 function rmStatic(A, R) {
-  const key = 'rms' + A.k + SEASON + (LOW ? 'L' : '');
-  if (RMA._s && RMA._s.k === key) return RMA._s.g;
+  const key = A.k + SEASON;
+  if (current?.key === key) return current.g;
+  // The ground picture is large, so phones cannot keep one for every area and season.
+  current?.ground.map.dispose();
+  current?.ground.dispose();
   const g = new THREE.Group(),
     s = A.s,
     T = A.T,
@@ -505,7 +509,7 @@ function rmStatic(A, R) {
     treeB(tY(bt, Y(tx, tz)), tx, tz, sc, R, i % 7 === 3 ? 'cypress' : 'broad');
   });
   g.add(bt.build());
-  RMA._s = { k: key, g };
+  current = { key, g, ground: tm.material };
   return g;
 }
 /* inland areas: a coarse ring of ground past the mapped square, following the edge heights outwards */
@@ -530,8 +534,7 @@ function rmSkirt(A) {
 }
 /* per landmark: place the area so the model sits at the origin, rotated to its real orientation */
 export function realEnv(st, R, landmarkId) {
-  const V_ = RMV[landmarkId],
-    A = rmArea(V_[0]),
+  const A = rmArea(RMV[landmarkId]),
     v = A.views[landmarkId],
     s = A.s,
     h0 = v.h0 || 0,
@@ -561,10 +564,10 @@ export function realEnv(st, R, landmarkId) {
     st.waters.push(m.map);
   }
   // the sister landmarks in their real places
-  Object.entries(RMV).forEach(([nm, [ak, bi]]) => {
-    if (ak !== A.k || nm === landmarkId) return;
+  Object.entries(RMV).forEach(([nm, area]) => {
+    if (area !== A.k || nm === landmarkId) return;
     const w = A.views[nm];
-    const o = lmModel(bi, w.o[0], w.o[1], -w.phi, (w.h0 || 0) / s);
+    const o = lmModel(nm, w.o[0], w.o[1], -w.phi, (w.h0 || 0) / s);
     gA.add(o);
   });
   // movers on the real streets, in world coordinates

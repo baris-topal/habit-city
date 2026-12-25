@@ -127,7 +127,7 @@ export function treeB(bt, x, z, s, R, type) {
         [1.5, 2.4, 0.6],
         [1.15, 2, 1.7],
         [0.75, 1.6, 2.8],
-      ].forEach(([r, h, y], i) => {
+      ].forEach(([r, h, y]) => {
         bt.add('c', geoCone(), 'cn' + cc, mat(cc), x, y * s, z, r * s, h * s, r * s);
         if (SEASON === 'winter')
           bt.add(

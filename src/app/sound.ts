@@ -32,6 +32,7 @@ const COUNTRY_TUNES: Record<string, TuneName> = {
 };
 
 const MUSIC_VOLUME = 0.07;
+const EFFECTS_VOLUME = 0.55;
 const SILENCE = 0.0001; // exponential ramps cannot reach zero
 
 /** The frequency of a scale degree, moved into whistling range. */
@@ -71,6 +72,8 @@ export interface Sound {
   /** Whistles the country's tune; null is the globe. */
   playTune(country: string | null): void;
   playJob(kind: JobKind, job: number, iron: boolean, milliseconds: number): void;
+  /** Cuts off the sounds of the job being played. */
+  stopJob(): void;
   setOn(on: boolean): void;
   dispose(): void;
 }
@@ -84,19 +87,20 @@ export function createSound(initiallyOn: boolean): Sound {
   let step = 0;
   let nextStepAt = 0;
 
+  const gain = (value: number, output: AudioNode) => {
+    const node = output.context.createGain();
+    node.gain.value = value;
+    node.connect(output);
+    return node;
+  };
+
   /** Browsers only allow audio after the first touch. */
   function start() {
     if (audio) return;
     const ctx = new AudioContext();
-    const gain = (value: number, output: AudioNode) => {
-      const node = ctx.createGain();
-      node.gain.value = value;
-      node.connect(output);
-      return node;
-    };
-    const master = gain(on ? 1 : 0, ctx.destination);
+    const master = gain(1, ctx.destination);
     const music = gain(SILENCE, master);
-    const effects = gain(0.55, master);
+    const effects = gain(EFFECTS_VOLUME, master);
 
     const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const samples = noise.getChannelData(0);
@@ -251,6 +255,7 @@ export function createSound(initiallyOn: boolean): Sound {
   };
 
   const unlock = () => {
+    if (!on) return;
     start();
     if (audio!.ctx.state !== 'running') void audio!.ctx.resume();
   };
@@ -293,8 +298,15 @@ export function createSound(initiallyOn: boolean): Sound {
         repeat(0.4, 0.35, 0.4, clank);
       }
     },
+    stopJob() {
+      if (!audio) return;
+      // Everything a job plays is scheduled ahead on this node.
+      audio.effects.disconnect();
+      audio.effects = gain(EFFECTS_VOLUME, audio.master);
+    },
     setOn(next) {
       on = next;
+      unlock();
       audio?.master.gain.setTargetAtTime(on ? 1 : 0, audio.ctx.currentTime, 0.2);
     },
     dispose() {
