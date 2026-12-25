@@ -1,5 +1,6 @@
 /** Vehicles, boats and pedestrians that follow paths. */
 import * as THREE from 'three';
+import { gC } from './kit.js';
 import { SEASON, SZ } from './materials.js';
 import { animWalk, makeHuman } from './people.js';
 
@@ -26,6 +27,7 @@ const vmat = (c, o) =>
   ));
 export const vm = (geo, c, o) => {
   const m = new THREE.Mesh(geo, vmat(c, o));
+  m.userData.look = o;
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
@@ -69,14 +71,24 @@ export const hullPts = (L, W, k) => {
       .map(([x, z]) => [-x, z]),
   );
 };
+const VT = {};
+const PAINT = '#010203'; // stands for the vehicle's own colour in the templates
+/** Vehicles of one kind share their shapes, whatever their colour. */
 export function makeVeh(kind, c) {
+  const g = (VT[kind] ||= buildVeh(kind, PAINT)).clone();
+  g.traverse((o) => {
+    if (o.isMesh && o.material === vmat(PAINT, o.userData.look)) o.material = vmat(c, o.userData.look);
+  });
+  return g;
+}
+function buildVeh(kind, c) {
   const g = new THREE.Group();
   const wheel = (x, z, r = 0.27) => {
-    const w = vm(new THREE.CylinderGeometry(r, r, 0.2, 16), '#1e1f22', { roughness: 0.9 });
+    const w = vm(gC(`wheel ${r}`, () => new THREE.CylinderGeometry(r, r, 0.2, 16)), '#1e1f22', { roughness: 0.9 });
     w.rotation.z = Math.PI / 2;
     w.position.set(x, r, z);
     g.add(w);
-    const hb = vm(new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.21, 12), '#b9bcc0', {
+    const hb = vm(gC(`hub ${r}`, () => new THREE.CylinderGeometry(r * 0.55, r * 0.55, 0.21, 12)), '#b9bcc0', {
       metalness: 0.6,
       roughness: 0.3,
     });
@@ -271,7 +283,6 @@ export function addMover(st, o, pts, v, s0, walk) {
   }
   const m = { o, pts, cum, L, s: (s0 || 0) * L, v, walk, ph: Math.random() * 6 };
   st.movers.push(m);
-  st.world.add(o);
   moveTo(m, 0);
   return m;
 }

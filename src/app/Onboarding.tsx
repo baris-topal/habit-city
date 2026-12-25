@@ -100,7 +100,7 @@ export function Onboarding({ onDone }: { onDone(): void }) {
   );
 }
 
-export function StartPicker({ onPick }: { onPick(countryId: string, landmarkId: string): void }) {
+export function StartPicker({ onSelect, onPick }: { onSelect(landmarkId: string): void; onPick(countryId: string, landmarkId: string): void }) {
   const [countryId, setCountryId] = useState<string | null>(null);
   const [landmarkId, setLandmarkId] = useState<string | null>(null);
   const [step, setStep] = useState<'country' | 'landmark'>('country');
@@ -131,7 +131,10 @@ export function StartPicker({ onPick }: { onPick(countryId: string, landmarkId: 
                 option(id, landmarks[0]!, name, plural(landmarks.length, 'landmark'), id === countryId, () => setCountryId(id)),
               )
             : country!.landmarks.map((id) =>
-                option(id, id, landmark(id).name, landmark(id).place, id === landmarkId, () => setLandmarkId(id)),
+                option(id, id, landmark(id).name, landmark(id).place, id === landmarkId, () => {
+                  setLandmarkId(id);
+                  onSelect(id);
+                }),
               )}
         </div>
         <div className="actions">

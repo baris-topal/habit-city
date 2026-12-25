@@ -145,6 +145,14 @@ export function App({ store }: { store: Store }) {
     });
   }
 
+  // The map comes in first; then the site the player most likely opens is built in the background.
+  const nextSite = screen.at === 'country' && countryOf(state.current).id === screen.id ? state.current : null;
+  useEffect(() => {
+    if (!nextSite) return;
+    const timer = setTimeout(() => scene.current?.prepareSite(nextSite, season), 800);
+    return () => clearTimeout(timer);
+  }, [nextSite, season]);
+
   const siteId = screen.at === 'site' ? screen.id : null;
   const locked = siteId !== null && !isLandmarkOpen(state, siteId);
   const complete = siteId !== null && isBuilt(state, siteId);
@@ -270,7 +278,9 @@ export function App({ store }: { store: Store }) {
 
   function changeSeason(next: Season) {
     store.set({ ...state, season: next });
-    drawSite(siteId!, shown);
+    // Lets the button light up first, because redrawing the site holds up the page.
+    const current = visit.current;
+    void wait(40).then(() => current === visit.current && drawSite(siteId!, shown));
   }
 
   // ---- notebook ----
@@ -385,6 +395,7 @@ export function App({ store }: { store: Store }) {
       )}
       {introDone && !onboarding && !state.homeCountry && (
         <StartPicker
+          onSelect={(id) => setTimeout(() => scene.current?.prepareSite(id, season), 60)}
           onPick={(countryId, landmarkId) => {
             store.set(chooseStart(store.get(), countryId, landmarkId));
             void openSite(landmarkId);

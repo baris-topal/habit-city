@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { LonLat } from '../game';
+import type { LonLat, Season } from '../game';
 import { LOW } from './city/device';
 import { createSite, type JobInfo, type SiteView } from './city/site';
 import { playback } from './city/tween';
@@ -17,6 +17,8 @@ export interface SceneHandle {
   showGlobe(view: GlobeView): void;
   focusCountry(center: LonLat): void;
   showSite(view: SiteView): void;
+  /** Builds the slow part of a site ahead of time, while another screen is open. */
+  prepareSite(landmarkId: string, season: Season): void;
   /** Replaces the crews waiting by the fence, by helmet colour. */
   setIdleCrews(colors: string[]): void;
   /** Animates one job of the site on show. A speed below 1 is a time-lapse with a still camera. */
@@ -40,6 +42,8 @@ export function createScene(host: HTMLElement, events: SceneEvents): SceneHandle
   const renderer = new THREE.WebGLRenderer({ antialias: !LOW, powerPreference: LOW ? 'low-power' : 'default' });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, LOW ? 1.5 : 2));
+  // Asking for shader errors makes the browser wait for every program one by one.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.style.touchAction = 'none';
@@ -49,6 +53,7 @@ export function createScene(host: HTMLElement, events: SceneEvents): SceneHandle
   const site = createSite(renderer, { onTap: events.onSiteTap, onZoom: events.onZoom });
   let stage: Stage | null = null;
   let last = 0;
+  let warm = false;
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = host;
@@ -84,12 +89,15 @@ export function createScene(host: HTMLElement, events: SceneEvents): SceneHandle
     showGlobe(view) {
       globe.show(view);
       if (stage !== globe) present(globe);
+      if (!warm) setTimeout(() => void site.warmUp(), 300);
+      warm = true;
     },
     focusCountry: globe.focus,
     showSite(view) {
       site.show(view);
       present(site);
     },
+    prepareSite: site.prepare,
     setIdleCrews: site.setIdleCrews,
     playJob: (index, speed) => site.play(index, speed, events.onJobStart),
     setSkip(skip) {

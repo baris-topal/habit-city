@@ -11,8 +11,10 @@ import {
   nearestHand,
   slabPieces,
 } from './assembly.js';
+import { OUTM } from './batch.js';
 import { LOW } from './device.js';
-import { galataReal } from './galata.js';
+import { galataReal, sMat } from './galata.js';
+import { instanceObjects, mergeStatic } from './instances.js';
 import { box, cyl, discard, free, grp, mat, mesh, V } from './kit.js';
 import { makeCrane, makeEx, makeMe } from './machines.js';
 import { dirtT, grassT, matT, pm, SEASON, setSeason, SZ } from './materials.js';
@@ -20,7 +22,7 @@ import { modelOf } from './models.js';
 import { makeVeh, moveTo } from './movers.js';
 import { ghostOf, inkify } from './outlines.js';
 import { animWork, makeHuman } from './people.js';
-import { realEnv, RMV } from './realMap.js';
+import { prepareReal, realEnv, RMV } from './realMap.js';
 import { digState, frameOf, partState, scaffoldFor } from './stages.js';
 import { broad, context, genericMovers, rnd32, roads } from './surroundings.js';
 import { ease, playback, tw } from './tween.js';
@@ -29,6 +31,33 @@ import { addWeather, stepWeather } from './weather.js';
 // three.js dropped the legacy light units the scene was tuned with; multiplying by PI restores them.
 const SUN = 0.577 * Math.PI;
 const SKY = 0.58 * Math.PI;
+
+const seedOf = (landmarkId) => landmarkId.length * 131 + 7;
+
+/** One small object for every kind of material that sites are drawn with. */
+function samples() {
+  const map = grassT();
+  const materials = [
+    mat('#ffffff'),
+    sMat('#ffffff'),
+    sMat('#a8a196', { side: THREE.DoubleSide }),
+    matT('grass' + SEASON, { map }),
+    matT('sample both sides', { map, side: THREE.DoubleSide }),
+    matT('sample vertex colours', { vertexColors: true }),
+  ];
+  const geometry = box(1, 1, 1);
+  geometry.setAttribute('color', geometry.attributes.normal.clone());
+  const group = grp(...materials.map((material) => new THREE.Mesh(geometry, material)));
+  materials.slice(0, 4).forEach((material, i) => {
+    group.add(new THREE.InstancedMesh(geometry, material, 1));
+    if (i > 1) return;
+    const tinted = new THREE.InstancedMesh(geometry, material, 1);
+    tinted.setColorAt(0, new THREE.Color());
+    group.add(tinted);
+  });
+  group.add(ghostOf(mesh(box(1, 1, 1), '#ffffff')), new THREE.LineSegments(geometry, OUTM()));
+  return group;
+}
 
 /** The crews waiting on a bench by the fence. */
 function drawIdleCrews(st, colors) {
@@ -86,23 +115,29 @@ function setCity(st, site) {
     st.goalT.copy(st.tgt);
   }
   st.movers = [];
+  st.bystanders = [];
   st.waters = [];
   st.weather = null;
-  const RR = rnd32(cname.length * 131 + 7);
+  const RR = rnd32(seedOf(cname));
   st.scene.background.set(SZ().bg);
   st.scene.fog.color.set(SZ().bg);
   st.sun.color.set(SZ().sun);
   st.sun.intensity = SUN * SZ().si;
   st.ground.material = matT('grass' + SEASON, { map: grassT() });
   st.ground.visible = cname !== 'Istanbul';
-  if (cname === 'Istanbul') w.add(galataReal(st, RR));
-  else if (RMV[cname]) w.add(realEnv(st, RR, cname));
+  if (cname === 'Istanbul') {
+    const { group, movers, bystanders, waters } = galataReal();
+    w.add(group);
+    Object.assign(st, { movers, bystanders, waters });
+  } else if (RMV[cname]) w.add(realEnv(st, RR, cname));
   else {
     const cx_ = context(cname);
     inkify(cx_);
     w.add(cx_, roads());
     genericMovers(st, RR);
   }
+  st.traffic = instanceObjects([...st.movers.map((mover) => mover.o), ...st.bystanders]);
+  w.add(st.traffic.group);
   addWeather(st);
   const N = PL.steps.length,
     sub = partProgress(PL, shown);
@@ -202,7 +237,7 @@ function setCity(st, site) {
     ].forEach(([x, z, a, b]) => {
       fence.add(mesh(box(a, 0.14, b), '#e07b2e', x, 1.05, z), mesh(box(a, 0.1, b), '#f1efe8', x, 0.7, z));
     });
-    w.add(fence);
+    w.add(mergeStatic(fence));
     const cr = makeCrane(H + 7);
     cr.userData.site = true;
     const CP = PH * 0.79;
@@ -506,6 +541,7 @@ export function createSite(renderer, { onTap, onZoom }) {
   sun.shadow.mapSize.setScalar(LOW ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 260 });
   sun.shadow.bias = -0.0005;
+  renderer.shadowMap.autoUpdate = false;
   const ground = pm(new THREE.CircleGeometry(220, 64), matT('grass' + SEASON, { map: grassT() }));
   ground.rotation.x = -Math.PI / 2;
   ground.castShadow = false;
@@ -573,6 +609,14 @@ export function createSite(renderer, { onTap, onZoom }) {
     return raycaster.ray.distanceToPoint(V(0, top / 2, 0)) < Math.max(9, top * 0.7);
   }
 
+  let stale = false;
+  /** Whether the camera still has a visible way to go. */
+  const travelling = () =>
+    Math.abs(st.goalD - st.dist) > st.dist * 0.01 ||
+    st.tgt.distanceTo(st.goalT) > st.dist * 0.01 ||
+    Math.abs((st.goalAz ?? st.az) - st.az) > 0.01 ||
+    Math.abs((st.goalEl ?? st.el) - st.el) > 0.01;
+
   function moveCamera(dt) {
     const k = 1 - Math.exp(-dt * (st.beforeNotebook ? 4.5 : st.busy ? 3.4 : 2.2));
     const settle = (value, goal, done) => {
@@ -597,6 +641,13 @@ export function createSite(renderer, { onTap, onZoom }) {
   const api = {
     show(site) {
       setCity(st, site);
+    },
+    /** Builds the slow part of a site while another screen is open. */
+    prepare(landmarkId, season) {
+      if (st.on) return;
+      setSeason(season);
+      if (landmarkId === 'Istanbul') galataReal();
+      else if (RMV[landmarkId]) prepareReal(rnd32(seedOf(landmarkId)), landmarkId);
     },
     setIdleCrews(colors) {
       if (st.site) drawIdleCrews(st, colors);
@@ -637,8 +688,10 @@ export function createSite(renderer, { onTap, onZoom }) {
     },
     /** Low-power devices render at half rate unless something is moving fast. */
     get smooth() {
-      return !LOW || st.busy || st.drag !== null;
+      return !LOW || st.busy || st.drag !== null || travelling();
     },
+    /** Prepares the drawing programs of a site ahead of time, so the first site opens without a pause. */
+    warmUp: () => renderer.compileAsync(samples(), cam, scene),
     setActive(on) {
       st.on = on;
       st.drag = null;
@@ -650,11 +703,15 @@ export function createSite(renderer, { onTap, onZoom }) {
     render(dt) {
       moveCamera(dt);
       st.movers.forEach((mover) => moveTo(mover, dt));
+      st.traffic.update(st.movers.map((mover) => mover.o));
       stepWeather(st, dt);
       st.waters.forEach((water) => {
         water.offset.x += dt * 0.01;
         water.offset.y += dt * 0.004;
       });
+      // The shadows of the traffic are tiny, so phones only redraw them every other frame.
+      stale = !stale;
+      renderer.shadowMap.needsUpdate = !LOW || st.busy || dt === 0 || stale;
       renderer.render(scene, cam);
     },
     dispose() {

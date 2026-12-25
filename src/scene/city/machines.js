@@ -1,5 +1,6 @@
 /** The architect, workers, excavator and crane. */
 import * as THREE from 'three';
+import { mergeStatic } from './instances.js';
 import { beam, box, cyl, grp, hemi, mesh } from './kit.js';
 import { makeHuman } from './people.js';
 
@@ -131,6 +132,8 @@ export function makeCrane(Hc) {
   top.add(cable);
   const hook = mesh(box(0.5, 0.6, 0.5), '#8b3a48', 10, -3, 0);
   top.add(hook);
+  mergeStatic(top, [trolley, cable, hook]);
+  mergeStatic(g, [top]);
   g.userData = { top, trolley, cable, hook, Hc };
   return g;
 }

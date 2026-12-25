@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import GAL from '../data/galata.json';
 import GALG from '../data/galata-ground.json';
 import { Batch, OUTM, facM, geoBox, geoCyl, geoHip, roofM, treeB } from './batch.js';
-import { grp, mat } from './kit.js';
+import { mergeStatic } from './instances.js';
+import { gC, grp, mat } from './kit.js';
 import { MT, SEASON, SZ, asphT, cobT, ctex, facT, grassT, matT, paveT, pm, roofT, waterT } from './materials.js';
 import { addMover, crowd, hull, hullPts, loopPts, makePerson, makeVeh, vm } from './movers.js';
+import { rnd32 } from './surroundings.js';
 
 function shapeMesh(list, m, y) {
   const g = new THREE.Group(),
@@ -357,7 +359,11 @@ export function cityFromFootprints(list, palette, R, roofs, hf) {
   g.add(ls);
   return g;
 }
-export function galataReal(st, R) {
+const KEPT = {};
+/** The city around the tower with its traffic. Kept per season, because it takes long to build. */
+export const galataReal = () => (KEPT[SEASON] ||= buildGalata(rnd32(1055)));
+function buildGalata(R) {
+  const st = { movers: [], bystanders: [], waters: [] };
   const g = new THREE.Group(),
     S = SZ(),
     W = SEASON === 'winter';
@@ -433,7 +439,13 @@ export function galataReal(st, R) {
     );
     addMover(st, o, pp(p), 5 + R() * 3, R());
   });
-  const wakeM = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false });
+  mergeStatic(g);
+  const wakeM = (MT.wake ||= new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+  }));
   const vapur = () => {
     const f = makeVeh('ferry'),
       w = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 16), wakeM);
@@ -486,7 +498,7 @@ export function galataReal(st, R) {
       R(),
     );
   }
-  return g;
+  return { ...st, group: g };
 }
 const smM = {};
 export const sMat = (c, o) =>
@@ -808,9 +820,7 @@ function galataBridge(st, b0, b1, R) {
     u = d.clone().normalize(),
     n = new THREE.Vector3(u.z, 0, -u.x),
     W = 14;
-  // Parts of the bridge go in `loc`; the people fishing are placed in the world.
-  const out = grp(g),
-    loc = new THREE.Group();
+  const loc = new THREE.Group();
   g.add(loc);
   for (let s = 10; s < L - 6; s += 17) sAdd(loc, new THREE.BoxGeometry(12, 4, 3.2), '#8e928f', 0, -1.5, s - L / 2);
   const arches = (MT.arches ||= (() => {
@@ -910,13 +920,13 @@ function galataBridge(st, b0, b1, R) {
       [a] = P(dd * (W / 2 - 0.6), 3.84, s, s);
     f.position.set(a[0], 3.84, a[1]);
     f.rotation.y = Math.atan2(n.x * dd, n.z * dd);
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 3.2, 5), sMat('#3a3a36'));
+    const rod = new THREE.Mesh(gC('rod', () => new THREE.CylinderGeometry(0.015, 0.02, 3.2, 5)), sMat('#3a3a36'));
     rod.position.set(0, 1.6, 1.2);
     rod.rotation.x = 1.05;
     f.add(rod);
-    out.add(f);
+    st.bystanders.push(f);
   }
-  return out;
+  return g;
 }
 function cruiseShip() {
   const g = new THREE.Group();

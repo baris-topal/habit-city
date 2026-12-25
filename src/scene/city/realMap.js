@@ -532,6 +532,8 @@ function rmSkirt(A) {
   m.raycast = () => {};
   return m;
 }
+/** Builds the static part of a landmark's area ahead of time. */
+export const prepareReal = (R, landmarkId) => void rmStatic(rmArea(RMV[landmarkId]), R);
 /* per landmark: place the area so the model sits at the origin, rotated to its real orientation */
 export function realEnv(st, R, landmarkId) {
   const A = rmArea(RMV[landmarkId]),

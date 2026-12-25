@@ -1,5 +1,6 @@
 /** Low-poly people and their walk and work animations. */
 import * as THREE from 'three';
+import { gC } from './kit.js';
 
 const MS = {};
 const matS = (c) => MS[c] || (MS[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
@@ -9,11 +10,12 @@ const sm = (geo, c, x = 0, y = 0, z = 0) => {
   o.castShadow = true;
   return o;
 };
-const limb = (r1, r2, L, c) => {
-  const g = new THREE.CylinderGeometry(r1, r2, L, 10);
-  g.translate(0, -L / 2, 0);
-  return sm(g, c);
-};
+// Everyone shares the same shapes, so a whole crowd can be drawn at once.
+const cylG = (r1, r2, h, n, y = 0) =>
+  gC(`human cyl ${[r1, r2, h, n, y]}`, () => new THREE.CylinderGeometry(r1, r2, h, n).translate(0, y, 0));
+const sphG = (...a) => gC(`human sph ${a}`, () => new THREE.SphereGeometry(...a));
+const boxG = (...a) => gC(`human box ${a}`, () => new THREE.BoxGeometry(...a));
+const limb = (r1, r2, L, c) => sm(cylG(r1, r2, L, 10, -L / 2), c);
 export function makeHuman(o) {
   o = o || {};
   const R = o.R || Math.random,
@@ -32,7 +34,7 @@ export function makeHuman(o) {
     knee.position.y = -0.46;
     hip.add(knee);
     knee.add(limb(0.062, 0.05, 0.42, pants));
-    const b = sm(new THREE.BoxGeometry(0.11, 0.09, 0.25), shoe, 0, -0.45, 0.05);
+    const b = sm(boxG(0.11, 0.09, 0.25), shoe, 0, -0.45, 0.05);
     knee.add(b);
     body.add(hip);
     return { hip, knee };
@@ -42,57 +44,54 @@ export function makeHuman(o) {
   const torso = new THREE.Group();
   torso.position.y = 0.93;
   body.add(torso);
-  const tg = new THREE.CylinderGeometry(0.2, 0.16, 0.58, 12);
-  tg.translate(0, 0.29, 0);
+  const tg = cylG(0.2, 0.16, 0.58, 12, 0.29);
   const t = sm(tg, top);
   t.scale.z = 0.62;
   torso.add(t);
   {
-    const pel = sm(new THREE.SphereGeometry(0.17, 12, 8), pants, 0, 0, 0);
+    const pel = sm(sphG(0.17, 12, 8), pants, 0, 0, 0);
     pel.scale.set(1, 0.45, 0.7);
     torso.add(pel);
   }
   if (o.vest) {
-    const vg = new THREE.CylinderGeometry(0.212, 0.172, 0.5, 12);
-    vg.translate(0, 0.3, 0);
+    const vg = cylG(0.212, 0.172, 0.5, 12, 0.3);
     const v = sm(vg, '#ff7a1a');
     v.scale.z = 0.66;
     torso.add(v);
     [0.18, 0.36].forEach((y) => {
-      const sg = new THREE.CylinderGeometry(0.214, 0.2 - y * 0.05, 0.04, 12);
+      const sg = cylG(0.214, 0.2 - y * 0.05, 0.04, 12);
       const s = sm(sg, '#e9eef0', 0, y, 0);
       s.scale.z = 0.67;
       torso.add(s);
     });
   }
   if (o.coat) {
-    const cg = new THREE.CylinderGeometry(0.215, 0.22, 0.72, 12);
-    cg.translate(0, 0.2, 0);
+    const cg = cylG(0.215, 0.22, 0.72, 12, 0.2);
     const c = sm(cg, top);
     c.scale.z = 0.66;
     torso.add(c);
   }
-  torso.add(sm(new THREE.CylinderGeometry(0.05, 0.055, 0.09, 8), skin, 0, 0.62, 0));
-  const head = sm(new THREE.SphereGeometry(0.112, 16, 12), skin, 0, 0.76, 0);
+  torso.add(sm(cylG(0.05, 0.055, 0.09, 8), skin, 0, 0.62, 0));
+  const head = sm(sphG(0.112, 16, 12), skin, 0, 0.76, 0);
   head.scale.set(0.92, 1.05, 1);
   torso.add(head);
   const hat = o.hat || (R() < 0.5 ? 'hair' : 'none'),
     hc = o.hair || ['#2b211b', '#4a3426', '#7a5a3a', '#151515', '#b8a48a'][Math.floor(R() * 5)];
   if (hat === 'hard') {
     torso.add(
-      sm(new THREE.SphereGeometry(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), o.hatc || '#f2c230', 0, 0.79, 0),
-      sm(new THREE.CylinderGeometry(0.165, 0.165, 0.016, 16), o.hatc || '#f2c230', 0, 0.79, 0.02),
+      sm(sphG(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), o.hatc || '#f2c230', 0, 0.79, 0),
+      sm(cylG(0.165, 0.165, 0.016, 16), o.hatc || '#f2c230', 0, 0.79, 0.02),
     );
   } else if (hat === 'beanie')
     torso.add(
-      sm(new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), o.hatc || '#8b3a48', 0, 0.78, 0),
+      sm(sphG(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), o.hatc || '#8b3a48', 0, 0.78, 0),
     );
   else if (hat === 'cap')
     torso.add(
-      sm(new THREE.SphereGeometry(0.116, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), o.hatc || '#e9e4d8', 0, 0.8, 0),
-      sm(new THREE.BoxGeometry(0.14, 0.015, 0.1), o.hatc || '#e9e4d8', 0, 0.8, 0.12),
+      sm(sphG(0.116, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), o.hatc || '#e9e4d8', 0, 0.8, 0),
+      sm(boxG(0.14, 0.015, 0.1), o.hatc || '#e9e4d8', 0, 0.8, 0.12),
     );
-  else torso.add(sm(new THREE.SphereGeometry(0.116, 14, 8, 0, Math.PI * 2, 0, Math.PI / 1.8), hc, 0, 0.775, -0.01));
+  else torso.add(sm(sphG(0.116, 14, 8, 0, Math.PI * 2, 0, Math.PI / 1.8), hc, 0, 0.775, -0.01));
   const mkArm = (x) => {
     const sh = new THREE.Group();
     sh.position.set(x, 0.54, 0);
@@ -101,14 +100,14 @@ export function makeHuman(o) {
     el.position.y = -0.3;
     sh.add(el);
     el.add(limb(0.042, 0.036, 0.26, o.gloves ? '#c9a23a' : o.short ? skin : o.vest ? '#3d5a80' : top));
-    el.add(sm(new THREE.SphereGeometry(0.045, 8, 6), o.gloves ? '#c9a23a' : skin, 0, -0.29, 0));
+    el.add(sm(sphG(0.045, 8, 6), o.gloves ? '#c9a23a' : skin, 0, -0.29, 0));
     torso.add(sh);
     return { sh, el };
   };
   const A = mkArm(-0.235),
     B_ = mkArm(0.235);
   if (o.tool) {
-    const tl = sm(new THREE.BoxGeometry(0.03, 0.03, 0.22), '#6b6f73', 0, -0.3, 0.1);
+    const tl = sm(boxG(0.03, 0.03, 0.22), '#6b6f73', 0, -0.3, 0.1);
     B_.el.add(tl);
   }
   g.userData.h = { L, R: Rr, A, B: B_, torso, body };

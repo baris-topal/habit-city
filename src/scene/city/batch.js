@@ -1,5 +1,6 @@
 /** Instanced houses, trees and simple shapes. */
 import * as THREE from 'three';
+import { LOW } from './device.js';
 import { mat } from './kit.js';
 import { MT, SEASON, SZ, facT, matT, roofT } from './materials.js';
 
@@ -7,7 +8,7 @@ const GEO = {};
 export const geoBox = () => GEO.b || (GEO.b = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0));
 export const geoHip = () =>
   GEO.h || (GEO.h = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0));
-const geoIco = () => GEO.i || (GEO.i = new THREE.SphereGeometry(1, 12, 9));
+const geoIco = () => GEO.i || (GEO.i = new THREE.SphereGeometry(1, ...(LOW ? [8, 6] : [12, 9])));
 const LMt = {};
 const matL = (c) => LMt[c] || (LMt[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
 const geoCone = () => GEO.c || (GEO.c = new THREE.ConeGeometry(1, 1, 8).translate(0, 0.5, 0));

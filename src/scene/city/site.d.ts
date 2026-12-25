@@ -22,11 +22,13 @@ export interface JobInfo {
 
 export interface Site {
   show(site: SiteView): void;
+  prepare(landmarkId: string, season: Season): void;
   setIdleCrews(colors: string[]): void;
   play(index: number, speed: number, onStart: (job: JobInfo) => void): Promise<void>;
   zoomOut(): void;
   openNotebook(): void;
   closeNotebook(): void;
+  warmUp(): Promise<unknown>;
   readonly smooth: boolean;
   setActive(on: boolean): void;
   resize(width: number, height: number): void;
