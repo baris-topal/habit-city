@@ -8,6 +8,12 @@ A 3D habit tracker where daily habits build real landmarks. Vite, React, three.j
 
 `src/boundaries.test.ts` checks these boundaries.
 
+## Map data
+
+The surroundings of the landmarks in Türkiye (`src/scene/data`) come from OpenStreetMap,
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the
+[Open Database License](https://opendatacommons.org/licenses/odbl/). Terrain heights come from NASA SRTM.
+
 ## Commands
 
 Needs Node 24 (`nvm use 24`).
