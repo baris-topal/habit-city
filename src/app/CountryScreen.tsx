@@ -10,13 +10,15 @@ interface Props {
   state: GameState;
   countryId: string;
   onBack(): void;
+  /** The map starts zooming in on a landmark; `onOpen` follows when it is done. */
+  onLeave(landmarkId: string): void;
   onOpen(landmarkId: string): void;
 }
 
 /** Countries with more landmarks than this get one pin per city and a row of cards. */
 const MAX_DRAWN_ON_MAP = 3;
 
-export function CountryScreen({ state, countryId, onBack, onOpen }: Props) {
+export function CountryScreen({ state, countryId, onBack, onLeave, onOpen }: Props) {
   const { name, landmarks } = playableCountry(countryId)!;
   const map = useRef<SVGSVGElement>(null);
   const cards = useRef<HTMLDivElement>(null);
@@ -68,9 +70,10 @@ export function CountryScreen({ state, countryId, onBack, onOpen }: Props) {
     if (leaving) return;
     if (!at || reducedMotion) return onOpen(id);
     setLeaving(true);
+    onLeave(id);
     map.current!.style.transformOrigin = `${((at[0] * shrink - left) / width) * 100}% ${((-at[1] - top) / height) * 100}%`;
     map.current!
-      .animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(3)', opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
+      .animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(3)', opacity: 0 }], { duration: 450, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' })
       .finished.then(() => onOpen(id), () => {});
   }
 

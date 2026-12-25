@@ -145,13 +145,15 @@ export function App({ store }: { store: Store }) {
     });
   }
 
-  // The map comes in first; then the site the player most likely opens is built in the background.
-  const nextSite = screen.at === 'country' && countryOf(state.current).id === screen.id ? state.current : null;
+  // The map comes in first; then the sites the player can open are prepared, the current one before the others.
+  const mapOf = screen.at === 'country' ? screen.id : null;
+  const nextSites = mapOf === null ? '' : playableCountry(mapOf)!.landmarks
+    .filter((id) => isLandmarkOpen(state, id))
+    .sort((a, b) => Number(b === state.current) - Number(a === state.current))
+    .join();
   useEffect(() => {
-    if (!nextSite) return;
-    const timer = setTimeout(() => scene.current?.prepareSite(nextSite, season), 800);
-    return () => clearTimeout(timer);
-  }, [nextSite, season]);
+    if (nextSites) scene.current?.prepareSites(nextSites.split(','), season, 800);
+  }, [nextSites, season]);
 
   const siteId = screen.at === 'site' ? screen.id : null;
   const locked = siteId !== null && !isLandmarkOpen(state, siteId);
@@ -341,7 +343,7 @@ export function App({ store }: { store: Store }) {
         </nav>
       )}
       {screen.at === 'country' && (
-        <CountryScreen key={screen.id} state={state} countryId={screen.id} onBack={() => setScreen({ at: 'globe' })} onOpen={openSite} />
+        <CountryScreen key={screen.id} state={state} countryId={screen.id} onBack={() => setScreen({ at: 'globe' })} onLeave={(id) => scene.current?.prepareSites([id], season)} onOpen={openSite} />
       )}
       {siteId && (
         <SiteScreen
@@ -395,7 +397,7 @@ export function App({ store }: { store: Store }) {
       )}
       {introDone && !onboarding && !state.homeCountry && (
         <StartPicker
-          onSelect={(id) => setTimeout(() => scene.current?.prepareSite(id, season), 60)}
+          onSelect={(id) => scene.current?.prepareSites([id], season)}
           onPick={(countryId, landmarkId) => {
             store.set(chooseStart(store.get(), countryId, landmarkId));
             void openSite(landmarkId);

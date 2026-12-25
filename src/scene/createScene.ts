@@ -17,8 +17,11 @@ export interface SceneHandle {
   showGlobe(view: GlobeView): void;
   focusCountry(center: LonLat): void;
   showSite(view: SiteView): void;
-  /** Builds the slow part of a site ahead of time, while another screen is open. */
-  prepareSite(landmarkId: string, season: Season): void;
+  /**
+   * Builds the slow parts of sites ahead of time, in small steps, while another screen is open.
+   * The first landmark is the most likely one and gets its surroundings too. Replaces an earlier request.
+   */
+  prepareSites(landmarkIds: string[], season: Season, delay?: number): void;
   /** Replaces the crews waiting by the fence, by helmet colour. */
   setIdleCrews(colors: string[]): void;
   /** Animates one job of the site on show. A speed below 1 is a time-lapse with a still camera. */
@@ -54,6 +57,7 @@ export function createScene(host: HTMLElement, events: SceneEvents): SceneHandle
   let stage: Stage | null = null;
   let last = 0;
   let warm = false;
+  let preparing: ReturnType<typeof setTimeout> | undefined;
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = host;
@@ -94,10 +98,21 @@ export function createScene(host: HTMLElement, events: SceneEvents): SceneHandle
     },
     focusCountry: globe.focus,
     showSite(view) {
+      clearTimeout(preparing);
       site.show(view);
       present(site);
     },
-    prepareSite: site.prepare,
+    prepareSites(landmarkIds, season, delay = 50) {
+      clearTimeout(preparing);
+      const steps = landmarkIds.map((id) => () => site.prepareModel(id));
+      const [first] = landmarkIds;
+      if (first) steps.splice(1, 0, () => site.prepare(first, season));
+      const next = () => {
+        steps.shift()?.();
+        if (steps.length) preparing = setTimeout(next, 50);
+      };
+      preparing = setTimeout(next, delay);
+    },
     setIdleCrews: site.setIdleCrews,
     playJob: (index, speed) => site.play(index, speed, events.onJobStart),
     setSkip(skip) {
@@ -108,6 +123,7 @@ export function createScene(host: HTMLElement, events: SceneEvents): SceneHandle
     closeNotebook: site.closeNotebook,
     pause: () => setStage(null),
     dispose() {
+      clearTimeout(preparing);
       setStage(null);
       observer.disconnect();
       globe.dispose();

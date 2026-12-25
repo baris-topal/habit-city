@@ -53,35 +53,49 @@ export function instanceObjects(objects) {
   };
 }
 
-/** Replaces the plain meshes under `root` by one mesh per material. Parts that still move go in `moving`. */
+/** Splits an object into one geometry per material: a house has other walls than roof. */
+function layersOf({ geometry, material }) {
+  if (!Array.isArray(material)) return [{ geometry, material }];
+  return geometry.groups.map(({ start, count, materialIndex }) => {
+    const layer = geometry.clone().setIndex([...geometry.index.array.slice(start, start + count)]);
+    return { geometry: layer.toNonIndexed(), material: material[materialIndex] };
+  });
+}
+
+/** Replaces the plain meshes and outlines under `root` by one per material. Parts that still move go in `moving`. */
 export function mergeStatic(root, moving = []) {
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert();
   const batches = new Map();
+  // Returns whether nothing of `o` is left, so that its parent may go too.
   const collect = (o) => {
-    if (moving.includes(o)) return;
-    o.children.forEach(collect);
-    if (!o.isMesh || o.isInstancedMesh || o.children.length || o.material.transparent) return;
-    const k = [o.material.id, o.castShadow, o.receiveShadow, Object.keys(o.geometry.attributes).sort()].join();
-    if (!batches.has(k)) batches.set(k, []);
-    batches.get(k).push(o);
+    if (moving.includes(o)) return false;
+    const emptied = o.children.map(collect).every(Boolean);
+    const plain = o.isLineSegments || (o.isMesh && !o.isInstancedMesh);
+    if (!plain || !emptied || o === root) return false;
+    layersOf(o).forEach(({ geometry, material }) => {
+      const k = [o.type, material.id, o.castShadow, o.receiveShadow, Object.keys(geometry.attributes).sort()].join();
+      if (!batches.has(k)) batches.set(k, { first: o, material, parts: [] });
+      batches.get(k).parts.push({ o, geometry });
+    });
+    return true;
   };
   collect(root);
-  for (const meshes of batches.values()) {
-    if (meshes.length < 2) continue;
-    const indexed = meshes.every((o) => o.geometry.index);
-    const merged = new THREE.Mesh(
+  for (const { first, material, parts } of batches.values()) {
+    const indexed = parts.every(({ geometry }) => geometry.index);
+    const merged = new first.constructor(
       mergeGeometries(
-        meshes.map((o) => {
-          const geo = indexed || !o.geometry.index ? o.geometry.clone() : o.geometry.toNonIndexed();
+        parts.map(({ o, geometry }) => {
+          const geo = indexed || !geometry.index ? geometry.clone() : geometry.toNonIndexed();
           return geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, o.matrixWorld));
         }),
       ),
-      meshes[0].material,
+      material,
     );
-    merged.castShadow = meshes[0].castShadow;
-    merged.receiveShadow = meshes[0].receiveShadow;
-    meshes.forEach((o) => o.removeFromParent());
+    merged.castShadow = first.castShadow;
+    merged.receiveShadow = first.receiveShadow;
+    if (Object.hasOwn(first, 'raycast')) merged.raycast = first.raycast;
+    parts.forEach(({ o }) => o.removeFromParent());
     root.add(merged);
   }
   return root;

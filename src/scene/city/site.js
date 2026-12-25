@@ -32,6 +32,18 @@ import { addWeather, stepWeather } from './weather.js';
 const SUN = 0.577 * Math.PI;
 const SKY = 0.58 * Math.PI;
 
+let kept = null;
+/** The invented streets around a landmark without a real map. The last ones are kept, as they take long to build. */
+function streets(cname) {
+  const key = cname + SEASON;
+  if (kept?.key !== key) {
+    const buildings = context(cname);
+    inkify(buildings);
+    kept = { key, group: mergeStatic(grp(buildings, roads())) };
+  }
+  return kept.group;
+}
+
 const seedOf = (landmarkId) => landmarkId.length * 131 + 7;
 
 /** One small object for every kind of material that sites are drawn with. */
@@ -131,9 +143,7 @@ function setCity(st, site) {
     Object.assign(st, { movers, bystanders, waters });
   } else if (RMV[cname]) w.add(realEnv(st, RR, cname));
   else {
-    const cx_ = context(cname);
-    inkify(cx_);
-    w.add(cx_, roads());
+    w.add(streets(cname));
     genericMovers(st, RR);
   }
   st.traffic = instanceObjects([...st.movers.map((mover) => mover.o), ...st.bystanders]);
@@ -202,6 +212,11 @@ function setCity(st, site) {
     }
   });
   st.objs.forEach((o) => o && inkify(o));
+  // Finished and unbuilt parts stay as they are until they are replaced as a whole.
+  PL.parts.forEach((p) => {
+    if (sub[p.index] >= p.jobs) mergeStatic(st.objs[p.index]);
+    if (st.ghosts[p.index]) mergeStatic(st.ghosts[p.index]);
+  });
   parts.updateMatrixWorld(true);
   PL.parts.forEach((p) => {
     const s = sub[p.index];
@@ -648,7 +663,10 @@ export function createSite(renderer, { onTap, onZoom }) {
       setSeason(season);
       if (landmarkId === 'Istanbul') galataReal();
       else if (RMV[landmarkId]) prepareReal(rnd32(seedOf(landmarkId)), landmarkId);
+      else streets(landmarkId);
     },
+    /** Builds the shapes of a landmark, which are kept. */
+    prepareModel: (landmarkId) => modelOf(landmarkId).P.forEach((part) => part()),
     setIdleCrews(colors) {
       if (st.site) drawIdleCrews(st, colors);
     },

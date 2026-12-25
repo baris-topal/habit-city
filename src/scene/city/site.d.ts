@@ -23,6 +23,7 @@ export interface JobInfo {
 export interface Site {
   show(site: SiteView): void;
   prepare(landmarkId: string, season: Season): void;
+  prepareModel(landmarkId: string): void;
   setIdleCrews(colors: string[]): void;
   play(index: number, speed: number, onStart: (job: JobInfo) => void): Promise<void>;
   zoomOut(): void;
