@@ -94,9 +94,9 @@ export function createSound(initiallyOn: boolean): Sound {
     return node;
   };
 
-  /** Browsers only allow audio after the first touch. */
+  /** Browsers only allow audio after the first touch, and a few have none: the game is then silent. */
   function start() {
-    if (audio) return;
+    if (audio || !('AudioContext' in window)) return;
     const ctx = new AudioContext();
     const master = gain(1, ctx.destination);
     const music = gain(SILENCE, master);
@@ -257,7 +257,7 @@ export function createSound(initiallyOn: boolean): Sound {
   const unlock = () => {
     if (!on) return;
     start();
-    if (audio!.ctx.state !== 'running') void audio!.ctx.resume();
+    if (audio && audio.ctx.state !== 'running') void audio.ctx.resume();
   };
   // Quiet when the app goes to the background.
   const onVisibility = () => void (document.hidden ? audio?.ctx.suspend() : audio?.ctx.resume());

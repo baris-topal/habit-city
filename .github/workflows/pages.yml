@@ -29,6 +29,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:screens
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screen-test-report
+          path: playwright-report
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

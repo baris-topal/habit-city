@@ -19,9 +19,11 @@ The surroundings of the landmarks in Türkiye (`src/scene/data`) come from OpenS
 Needs Node 24 (`nvm use 24`).
 
 - `npm run dev`: run in the browser
-- `npm test`: run the tests
+- `npm test`: run the rule tests
+- `npm run test:screens`: open every screen on seven phone, tablet and computer sizes (`e2e`).
+  Needs `npx playwright install chromium webkit` once. Also runs from the Playwright Test extension for VS Code
 - `npm run build`: type-check and build to `dist`
 - `npm run android`: build, sync and open Android Studio
 
 The iOS project is in `ios` and needs a Mac with Xcode to build.
-Pushes to `main` publish the web version to GitHub Pages.
+Pushes to `main` publish the web version to GitHub Pages once all tests pass.

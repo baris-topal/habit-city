@@ -8,8 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc -p tsconfig.json && tsc -p src/game/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/game/tsconfig.json && tsc -p e2e/tsconfig.json",
     "test": "vitest run",
+    "test:screens": "playwright test",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "sync": "npm run build && cap sync",
@@ -28,6 +29,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
