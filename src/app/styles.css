@@ -1,0 +1,45 @@
+:root {
+  --cream: #efeadf;
+  --burgundy: #8b3a48;
+  --charcoal: #33372f;
+  --ink: #24325e;
+  font-family: Manrope, system-ui, sans-serif;
+  color: var(--charcoal);
+  background: var(--cream);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+header {
+  padding: 24px 24px 0;
+}
+
+h1 {
+  margin: 0;
+  color: var(--burgundy);
+}
+
+p {
+  margin: 8px 0 0;
+}
+
+.scene {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.scene canvas {
+  display: block;
+}
