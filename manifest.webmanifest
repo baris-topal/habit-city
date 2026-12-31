@@ -1,6 +1,6 @@
 {
-  "name": "Habit City",
-  "short_name": "Habit City",
+  "name": "Habitect",
+  "short_name": "Habitect",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
